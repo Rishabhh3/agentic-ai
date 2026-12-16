@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/viz.css">
 <style>
 :root{color-scheme:dark;--bg:#1a0f1f;--panel:#24162b;--line:#3d2a46;--ink:#f8f0f5;--mut:#cfbfd6;--rose:#ff8fa3;--dusk:#8f7aa8}
 *{box-sizing:border-box;min-width:0}
@@ -143,6 +144,7 @@ body.all .pn{display:none}
 <section id="pipeline">
   <h2>RAG has two halves: build the index ahead of time, then answer each question</h2>
   <p class="intro">Plain RAG is a fixed pipeline. Every question goes through the same steps in the same order.</p>
+  <div class="viz" data-viz="pipeline" data-title="The pipeline in motion"></div>
   <h3>A. Indexing (done ahead of time)</h3>
   <div class="flow"><span>Load</span><i>→</i><span>Parse and clean</span><i>→</i><span>Chunk</span><i>→</i><span>Embed</span><i>→</i><span>Store</span><i>↻</i><span>Keep updated</span></div>
   <ol>
@@ -190,6 +192,7 @@ body.all .pn{display:none}
     <div class="card"><h4>Big chunks</h4><p>More context, but blurrier vectors and more irrelevant text sent to the LLM.</p></div>
   </div>
   <div class="ex"><strong>Watch out:</strong> <code>all-MiniLM-L6-v2</code> only reads about 256 tokens. Anything longer in a chunk is cut off silently, so that part never makes it into the vector. Keep chunk size within your embedding model's limit.</div>
+  <div class="viz" data-viz="chunking" data-title="Chunking playground"></div>
   <p>Tables, code and figures usually need special handling during parsing. Splitting a table in the middle destroys its meaning.</p>
   <div class="key"><strong>In short:</strong> pick a chunking method that follows your documents' structure, keep chunks within the model's input limit, and test different sizes using <a href="#evaluation">evaluation</a>.</div>
 </section>
@@ -214,6 +217,7 @@ body.all .pn{display:none}
   </ul>
   <h3>Their main weakness</h3>
   <p>A whole paragraph is squeezed into one vector, and the question and chunk are embedded separately, without seeing each other. Small but important words like "not", "before" or "only", and direction ("A bought B" vs "B bought A") often get lost. This is the reason <a href="#reranking">reranking</a> exists.</p>
+  <div class="viz" data-viz="embed-map" data-title="Meaning map"></div>
   <div class="key"><strong>In short:</strong> embeddings capture topic and meaning well, but they're rough. They're good for finding candidates, not for final judgement.</div>
 </section>
 
@@ -231,6 +235,7 @@ body.all .pn{display:none}
     <div class="card"><h4>Euclidean (L2)</h4><p>Straight-line distance between two points.</p></div>
   </div>
   <p>You can technically choose any, but you should use the one your embedding model was trained with.</p>
+  <div class="viz" data-viz="distance" data-title="Distance measures"></div>
   <h3>Exact vs approximate search</h3>
   <p><strong>Exact (brute force):</strong> compare against every vector. Perfectly accurate, fine up to roughly 100k chunks, too slow beyond that.<br><strong>Approximate Nearest Neighbour (ANN):</strong> finds almost the best matches far faster. Once in a while it misses a true best match.</p>
   <h3>The index types that make it fast</h3>
@@ -240,6 +245,8 @@ body.all .pn{display:none}
     <div class="card"><h4>PQ (compression)</h4><p>Squeezes each vector into a few bytes. Huge memory savings, some accuracy lost. Often combined as IVF-PQ.</p></div>
     <div class="card"><h4>DiskANN</h4><p>A graph index that lives mostly on SSD instead of RAM, for billions of vectors at low cost. The same memory-hierarchy trade-off you see in hardware.</p></div>
   </div>
+  <div class="viz" data-viz="hnsw" data-title="HNSW search"></div>
+  <div class="viz" data-viz="ivf" data-title="IVF clusters"></div>
   <h3>What a full vector DB adds on top of plain search</h3>
   <ul>
     <li><strong>Metadata filtering:</strong> "similar chunks, but only from 2024" or "only documents this user may see".</li>
@@ -274,6 +281,7 @@ body.all .pn{display:none}
     <div class="card"><h4>Deleted document</h4><p>Delete all chunks with that doc_id. Often forgotten, which leaves the system answering from documents that no longer exist.</p></div>
   </div>
   <p><strong>Why replace the whole document?</strong> Adding one paragraph near the top shifts every chunk boundary after it, so most chunks change anyway.</p>
+  <div class="viz" data-viz="reindex" data-title="Index simulator"></div>
   <h3>When updates run</h3>
   <div class="cards">
     <div class="card"><h4>Batch</h4><p>A nightly job scans sources and updates what changed.</p></div>
@@ -291,6 +299,7 @@ body.all .pn{display:none}
   </ul>
   <div class="flow"><span>Old index serves users</span><i>+</i><span>Build new index alongside</span><i>→</i><span>Test it</span><i>→</i><span class="r">Switch traffic</span><i>→</i><span>Delete old</span></div>
   <p>This "blue-green" switch avoids downtime.</p>
+  <div class="viz" data-viz="bluegreen" data-title="Blue-green model change"></div>
   <h3>Don't forget</h3>
   <ul>
     <li><strong>Caches:</strong> if you save past answers, clear the ones linked to a changed document.</li>
@@ -315,6 +324,7 @@ body.all .pn{display:none}
     <div class="card"><h4>Keyword search (BM25)</h4><p class="good">Great at exact words, IDs and names.</p><p>Misses synonyms and paraphrases.</p></div>
     <div class="card"><h4>Hybrid search</h4><p class="good">Run both and merge the lists.</p><p>A common way to merge is Reciprocal Rank Fusion, which combines results by their rank positions in each list.</p></div>
   </div>
+  <div class="viz" data-viz="hybrid" data-title="Hybrid search"></div>
   <h3>Metadata filters</h3>
   <p>Narrow the search by date, source, document type, and importantly <strong>what this user is allowed to see</strong> (see <a href="#security">Security</a>).</p>
   <h3>How many to fetch</h3>
@@ -345,6 +355,7 @@ body.all .pn{display:none}
     <div class="r" style="width:25%">Reranker: best 5</div>
   </div>
   <p>Like hiring: filter CVs by keywords first (fast, a bit rough), then interview the shortlist (slow, much better judgement).</p>
+  <div class="viz" data-viz="rerank" data-title="Before vs after reranking"></div>
   <h3>Why not just send all 50 chunks to the LLM?</h3>
   <ul>
     <li>More tokens means more cost and more waiting.</li>
@@ -388,6 +399,7 @@ Context:
 [2] (source: hbf_notes.md) ...chunk text...
 
 Question: {user question}</pre></div>
+  <div class="viz" data-viz="prompt" data-title="Prompt builder"></div>
   <h3>Fitting the context</h3>
   <p>Keep it to the few best chunks. Put the strongest ones first, and trim repeated or near-duplicate text.</p>
   <div class="key"><strong>In short:</strong> clear instructions, labelled sources and an allowed "I don't know" turn good retrieval into trustworthy answers.</div>
@@ -406,6 +418,7 @@ Question: {user question}</pre></div>
     <div class="card"><h4>Local search</h4><p>A question about one specific thing: find that entity and look at its neighbours. Fairly quick.</p></div>
     <div class="card"><h4>Global search</h4><p>"What are the main themes across all papers?" Many community summaries go to the LLM, each gives a partial answer, then one final call combines them. Many LLM calls, so seconds or longer.</p></div>
   </div>
+  <div class="viz" data-viz="graph" data-title="Knowledge graph"></div>
   <h3>Where it really wins</h3>
   <ul>
     <li>Whole-collection questions ("summarise the main ideas").</li>
@@ -442,6 +455,7 @@ Question: {user question}</pre></div>
   <p><strong>Tools it may have:</strong> vector search, keyword search, the knowledge graph, web search, a SQL database, a calculator.</p>
   <p><strong>Decisions it makes each step:</strong> do I need to search? Which tool? What words? Are these results good enough? Do I have enough to answer?</p>
   <div class="ex"><strong>Example:</strong> "Which memory did the H3 paper combine with HBM, and what are its write limits?"<br>Search "H3 paper memory architecture" → learns it's HBF → searches "HBF write endurance" → combines both. Plain RAG would search once and likely miss the second part.</div>
+  <div class="viz" data-viz="agent" data-title="Agent trace"></div>
   <h3>Common patterns</h3>
   <div class="cards">
     <div class="card"><h4>Router</h4><p>Pick the right source for each question.</p></div>
@@ -497,6 +511,7 @@ Question: {user question}</pre></div>
     <div class="card"><h4>Precision@k</h4><p>Of the top k, how many were useful? Low means lots of junk going to the LLM.</p></div>
     <div class="card"><h4>MRR</h4><p>How high does the first correct chunk appear? 1st place = 1, 2nd = ½, 3rd = ⅓, then averaged over all questions.</p></div>
   </div>
+  <div class="viz" data-viz="metrics" data-title="Metrics calculator"></div>
   <h3>Step 3: check generation</h3>
   <div class="cards">
     <div class="card"><h4>Faithfulness</h4><p>Is every claim backed by the retrieved chunks? Catches made-up content.</p></div>
@@ -522,6 +537,8 @@ Question: {user question}</pre></div>
     <div class="card"><h4>Risky agent actions</h4><p>Tools that restart servers, send email or delete data.</p><p class="good">Fix: separate read-only and action tools, require human approval for risky steps, set step limits.</p></div>
     <div class="card"><h4>Copies of private text</h4><p>The vector DB, logs and traces all hold copies of your documents. Research has shown embeddings can be partly turned back into text.</p><p class="good">Fix: protect the vector DB and logs as carefully as the original files.</p></div>
   </div>
+  <div class="viz" data-viz="injection" data-title="Prompt injection"></div>
+  <div class="viz" data-viz="permissions" data-title="Permissions"></div>
   <div class="key"><strong>In short:</strong> treat retrieved text as untrusted, filter by permissions at search time, and keep a human in the loop for anything an agent can change.</div>
 </section>
 
@@ -628,5 +645,21 @@ document.getElementById('copyp').addEventListener('click',e=>{
 });
 }
 </script>
+<!-- Interactive visualisations: one file each, so an error in one can't break the others. -->
+<script src="js/viz-core.js"></script>
+<script src="js/viz-chunking.js"></script>
+<script src="js/viz-embeddings.js"></script>
+<script src="js/viz-reranking.js"></script>
+<script src="js/viz-evaluation.js"></script>
+<script src="js/viz-distance.js"></script>
+<script src="js/viz-hnsw.js"></script>
+<script src="js/viz-ivf.js"></script>
+<script src="js/viz-hybrid.js"></script>
+<script src="js/viz-agent.js"></script>
+<script src="js/viz-graph.js"></script>
+<script src="js/viz-pipeline.js"></script>
+<script src="js/viz-reindex.js"></script>
+<script src="js/viz-prompt.js"></script>
+<script src="js/viz-security.js"></script>
 </body>
 </html>
